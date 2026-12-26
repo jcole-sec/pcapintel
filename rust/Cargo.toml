@@ -1,6 +1,6 @@
 [package]
 name = "pcapintel"
-version = "1.4.0"
+version = "1.5.0"
 edition = "2021"
 rust-version = "1.82"
 description = "Extract the public IP addresses from pcap files or live traffic and show what is known about them"
