@@ -34,9 +34,9 @@ const LIVE_ROWS: usize = 20; // IPs shown while capturing; the final table has a
 
 #[derive(Parser)]
 #[command(
-    name = "pcap_analyzer",
+    name = "pcapintel",
     version,
-    about = "pcap_analyzer is a tool that will:\n    \
+    about = "pcapintel is a tool that will:\n    \
              * recurse through a provided directory to identify pcaps,\n      \
              or capture live traffic from a network interface,\n    \
              * extract unique public IPs,\n    \
@@ -485,7 +485,7 @@ mod tests {
     #[test]
     fn the_options_are_consistent() {
         Arguments::command().debug_assert();
-        let parse = |options: &[&str]| Arguments::try_parse_from([&["pcap_analyzer"], options].concat());
+        let parse = |options: &[&str]| Arguments::try_parse_from([&["pcapintel"], options].concat());
         assert!(parse(&["-d", "x", "--top", "5", "--no-lookup", "-o", "out.csv"]).is_ok());
         assert!(parse(&["-i", "eth0", "--duration", "1.5", "--count", "3", "--filter", "tcp"]).is_ok());
         for options in [

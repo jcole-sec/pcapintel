@@ -1,5 +1,5 @@
 [package]
-name = "pcap_analyzer"
+name = "pcapintel"
 version = "1.4.0"
 edition = "2021"
 rust-version = "1.82"

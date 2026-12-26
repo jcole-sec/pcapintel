@@ -1,10 +1,10 @@
-# PCAP Traffic Analyzer
+# pcapintel
 
 ## What?
 
-pcap_analyzer is a program that will recurse through a provided directory to identify pcaps, or capture live traffic from a network interface, extract unique public IPs, and provide security intelligence via a user-friendly graph output.
+pcapintel is a program that will recurse through a provided directory to identify pcaps, or capture live traffic from a network interface, extract unique public IPs, and provide security intelligence via a user-friendly graph output.
 
-It is one program file, written in Rust, for Linux, Windows and macOS. Nothing else has to be installed to read capture files. The earlier [Python build](python/readme.md), `pcap_analyzer.py`, takes the same options and saves the same files, and stays in this repository.
+It is one program file, written in Rust, for Linux, Windows and macOS. Nothing else has to be installed to read capture files. The earlier [Python build](python/readme.md), `pcapintel.py`, takes the same options and saves the same files, and stays in this repository.
 
 ## Why?
 
@@ -76,32 +76,32 @@ The public IPs found are sent to RIPE and, if a key is set, to ThreatFox. Nothin
 
 ## Install
 
-Download the file for your system from the [latest release](https://github.com/jcole-sec/pcap_traffic_analyzer/releases/latest) and unpack it. It holds the program and this readme.
+Download the file for your system from the [latest release](https://github.com/jcole-sec/pcap_traffic_analyzer/releases/latest) and unpack it. It holds the program and this readme. Up to version 1.4.0 the program was named `pcap_analyzer`, its script `pcap_analyzer.py` and its setting `PCAP_ANALYZER_CAPTURE`.
 
 | System | File |
 |---|---|
-| Linux, Intel or AMD processor | `pcap_analyzer-v<version>-linux-x86_64.tar.gz` |
-| Linux, ARM processor | `pcap_analyzer-v<version>-linux-arm64.tar.gz` |
-| Windows | `pcap_analyzer-v<version>-windows-x86_64.zip` |
-| macOS, Apple processor | `pcap_analyzer-v<version>-macos-arm64.tar.gz` |
-| macOS, Intel processor | `pcap_analyzer-v<version>-macos-x86_64.tar.gz` |
+| Linux, Intel or AMD processor | `pcapintel-v<version>-linux-x86_64.tar.gz` |
+| Linux, ARM processor | `pcapintel-v<version>-linux-arm64.tar.gz` |
+| Windows | `pcapintel-v<version>-windows-x86_64.zip` |
+| macOS, Apple processor | `pcapintel-v<version>-macos-arm64.tar.gz` |
+| macOS, Intel processor | `pcapintel-v<version>-macos-x86_64.tar.gz` |
 
 Each release also has a `SHA256SUMS` file to check the downloads with:
 
 ```
 sha256sum --check --ignore-missing SHA256SUMS
-tar -xzf pcap_analyzer-v*-linux-x86_64.tar.gz
-./pcap_analyzer-v*/pcap_analyzer --version
+tar -xzf pcapintel-v*-linux-x86_64.tar.gz
+./pcapintel-v*/pcapintel --version
 ```
 
-The program can be copied anywhere, for example to a folder on your `PATH`. The Linux files are built on Ubuntu 22.04, and run on systems with its glibc (2.35) or a later one, such as Debian 12. macOS can refuse to start a program that a browser downloaded; `xattr -d com.apple.quarantine pcap_analyzer` allows it.
+The program can be copied anywhere, for example to a folder on your `PATH`. The Linux files are built on Ubuntu 22.04, and run on systems with its glibc (2.35) or a later one, such as Debian 12. macOS can refuse to start a program that a browser downloaded; `xattr -d com.apple.quarantine pcapintel` allows it.
 
 To build it yourself, with [Rust](https://rustup.rs/) 1.82 or later:
 
 ```
 cd rust
 cargo build --release
-target/release/pcap_analyzer --version
+target/release/pcapintel --version
 ```
 
 To check IPs against ThreatFox, get a free key from [auth.abuse.ch](https://auth.abuse.ch/) and set it as an environment variable. Don't save it in this repository.
@@ -114,13 +114,13 @@ $env:THREATFOX_API_KEY = "<your key>"      # PowerShell
 ## Usage
 
 ```
-pcap_analyzer is a tool that will:
+pcapintel is a tool that will:
     * recurse through a provided directory to identify pcaps,
       or capture live traffic from a network interface,
     * extract unique public IPs,
     * and provide security intelligence via a user-friendly graph output.
 
-Usage: pcap_analyzer [OPTIONS]
+Usage: pcapintel [OPTIONS]
 
 Options:
   -d, --directory <DIRECTORY>  The directory path to scan for pcap files [default: current directory]
@@ -148,9 +148,9 @@ A free key is available from https://auth.abuse.ch/
 Some examples:
 
 ```
-pcap_analyzer -d samples/
-pcap_analyzer -d samples/ --no-lookup -o results.json
-pcap_analyzer -d samples/ --cache lookups.json --top 10
+pcapintel -d samples/
+pcapintel -d samples/ --no-lookup -o results.json
+pcapintel -d samples/ --cache lookups.json --top 10
 ```
 
 ### Live capture
@@ -158,10 +158,10 @@ pcap_analyzer -d samples/ --cache lookups.json --top 10
 Watch the public IPs in live traffic. The table updates while it runs and shows the 20 busiest IPs. Press Ctrl+C to stop and get the full table.
 
 ```
-pcap_analyzer --list-interfaces
-sudo pcap_analyzer -i eth0
-sudo -E pcap_analyzer -i eth0 --duration 60 -o results.json
-sudo pcap_analyzer -i eth0 --filter "tcp port 443"
+pcapintel --list-interfaces
+sudo pcapintel -i eth0
+sudo -E pcapintel -i eth0 --duration 60 -o results.json
+sudo pcapintel -i eth0 --filter "tcp port 443"
 ```
 
 - With `--top`, the IPs are looked up when the capture ends, because others can become the busiest ones until then.
@@ -187,14 +187,14 @@ On Windows the system decides what a raw socket gets to see, so some traffic can
 
 macOS always has libpcap, so there is nothing else for it.
 
-To use the built-in capture although the library is installed, set `PCAP_ANALYZER_CAPTURE=built-in`.
+To use the built-in capture although the library is installed, set `PCAPINTEL_CAPTURE=built-in`.
 
 ### Remembering lookups
 
 With `--cache FILE`, lookup results are kept in a file and used again in later runs, so the services are not asked twice about the same IP:
 
 ```
-pcap_analyzer -d samples/ --cache lookups.json
+pcapintel -d samples/ --cache lookups.json
 ```
 
 Results from ThreatFox are used for a day and those from RIPE for a week. Saved results from ThreatFox are also used if no key is set. Failed lookups are not kept. The file contains the IPs that were looked up, but no key. If the file exists and is something else, it is not touched and the exit code is 2.
@@ -204,7 +204,7 @@ Results from ThreatFox are used for a day and those from RIPE for a week. Saved 
 Save the results of all pcaps, or of a live capture, to one file:
 
 ```
-pcap_analyzer -d samples/ -o results.csv
+pcapintel -d samples/ -o results.csv
 ```
 
 Values are empty (`null` in JSON) where there is no data. `ripe_checked` and `threatfox_checked` are false where the lookup failed or was skipped. In CSV files, text that a spreadsheet could run as a formula starts with a `'`.
@@ -213,7 +213,7 @@ The exit code is 0, or 1 if a pcap could not be read (the others are still proce
 
 ## Python build
 
-`pcap_analyzer.py`, in the [python](python/readme.md) folder, is the build this tool started with. It takes the same options, shows the same table and saves the same files, and both builds can share one `--cache` file. Its readme says how to install and run it, and how it differs.
+`pcapintel.py`, in the [python](python/readme.md) folder, is the build this tool started with. It takes the same options, shows the same table and saves the same files, and both builds can share one `--cache` file. Its readme says how to install and run it, and how it differs.
 
 ## Development
 
@@ -244,7 +244,7 @@ Releases are made by the `Release` workflow, which is started by hand in the Act
 The output for one of the sample captures, with an API key for ThreatFox:
 
 ```
-$ pcap_analyzer -d samples/
+$ pcapintel -d samples/
 ...
 [*] Processing PCAP: samples/2023-03-24-IcedID.pcap
 

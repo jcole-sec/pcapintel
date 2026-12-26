@@ -136,7 +136,7 @@ def positive(number_type):
 
 def parse_arguments(argv=None):
     parser = argparse.ArgumentParser(
-        description='pcap_analyzer.py is a script that will:\n'
+        description='pcapintel.py is a script that will:\n'
                     '    * recurse through a provided directory to identify pcaps,\n'
                     '      or capture live traffic from a network interface,\n'
                     '    * extract unique public IPs,\n'
@@ -190,7 +190,7 @@ def parse_arguments(argv=None):
         '-o', '--output', metavar='FILE',
         help='Also save the results to a .csv or .json file.\nAn existing file is replaced.',
     )
-    parser.add_argument('--version', action='version', version=f'pcap_analyzer.py {__version__}')
+    parser.add_argument('--version', action='version', version=f'pcapintel.py {__version__}')
     args = parser.parse_args(argv)
     if args.interface is None:
         if args.duration is not None or args.count is not None or args.filter is not None:

@@ -1,6 +1,6 @@
 # The Rust build
 
-The source of `pcap_analyzer`, the program that the [main readme](../readme.md) describes. This page is for those who change it.
+The source of `pcapintel`, the program that the [main readme](../readme.md) describes. This page is for those who change it.
 
 ## Parts
 
@@ -28,10 +28,10 @@ Needs [Rust](https://rustup.rs/) 1.82 or later.
 
 ```
 cargo build --release
-target/release/pcap_analyzer --version
+target/release/pcapintel --version
 ```
 
-The program file is `target/release/pcap_analyzer` (`pcap_analyzer.exe` on Windows).
+The program file is `target/release/pcapintel` (`pcapintel.exe` on Windows).
 
 The version in `Cargo.toml` is that of the [Python build](../python/readme.md), and a test keeps the two the same. The `Release` workflow sets it with `.github/scripts/set_version.py`.
 
