@@ -1,6 +1,6 @@
 # The Python build
 
-`pcap_analyzer.py` is the build this tool started with. The [main readme](../readme.md) describes the tool and the Rust program, which is what the releases are built around. This build takes the same options, shows the same table and saves the same files, and both builds can share one `--cache` file.
+`pcapintel.py` is the build this tool started with. The [main readme](../readme.md) describes the tool and the Rust program, which is what the releases are built around. This build takes the same options, shows the same table and saves the same files, and both builds can share one `--cache` file.
 
 Use it where Python is at hand and a program file is not wanted, or for the kinds of tunnels that only Scapy reads.
 
@@ -11,7 +11,7 @@ cd python
 pip3 install -r requirements.txt
 ```
 
-Requires Python 3.10 or later. `pcap_analyzer.py` and `requirements.txt` are also part of each [release](https://github.com/jcole-sec/pcap_traffic_analyzer/releases/latest), with a `SHA256SUMS` file to check them with.
+Requires Python 3.10 or later. `pcapintel.py` and `requirements.txt` are also part of each [release](https://github.com/jcole-sec/pcap_traffic_analyzer/releases/latest), with a `SHA256SUMS` file to check them with.
 
 Live capture needs libpcap, which Linux and macOS usually have, or [Npcap](https://npcap.com/) on Windows.
 
@@ -20,12 +20,12 @@ Live capture needs libpcap, which Linux and macOS usually have, or [Npcap](https
 The options are those of the Rust program:
 
 ```
-python3 pcap_analyzer.py -d ../samples/
-python3 pcap_analyzer.py -d ../samples/ --no-lookup -o results.json
-python3 pcap_analyzer.py -d ../samples/ --cache lookups.json --top 10
-python3 pcap_analyzer.py --list-interfaces
-sudo -E python3 pcap_analyzer.py -i eth0 --duration 60 --filter "tcp port 443"
-python3 pcap_analyzer.py --help
+python3 pcapintel.py -d ../samples/
+python3 pcapintel.py -d ../samples/ --no-lookup -o results.json
+python3 pcapintel.py -d ../samples/ --cache lookups.json --top 10
+python3 pcapintel.py --list-interfaces
+sudo -E python3 pcapintel.py -i eth0 --duration 60 --filter "tcp port 443"
+python3 pcapintel.py --help
 ```
 
 Set `THREATFOX_API_KEY` to check the IPs against ThreatFox, as the main readme explains.

@@ -11,9 +11,9 @@ ROOT = Path(__file__).resolve().parents[2]
 
 # For each file: the text before the version, and the text after it
 FILES = {
-    'python/pcap_analyzer.py': (r"^__version__ = '", "'"),
+    'python/pcapintel.py': (r"^__version__ = '", "'"),
     'rust/Cargo.toml': (r'^\[package\]\r?\n(?:(?!\[).*\n)*?version = "', '"'),
-    'rust/Cargo.lock': (r'^name = "pcap_analyzer"\r?\nversion = "', '"'),
+    'rust/Cargo.lock': (r'^name = "pcapintel"\r?\nversion = "', '"'),
 }
 VERSION = r'[0-9]+\.[0-9]+\.[0-9]+'
 
@@ -37,7 +37,7 @@ def main():
     if new is None:
         if len(set(found.values())) != 1:
             sys.exit(f'The files hold different versions: {found}')
-        print(found['python/pcap_analyzer.py'])
+        print(found['python/pcapintel.py'])
 
 
 if __name__ == '__main__':

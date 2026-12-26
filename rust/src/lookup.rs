@@ -63,7 +63,7 @@ fn agent() -> ureq::Agent {
         .timeout_connect(TIMEOUT)
         .timeout_read(TIMEOUT)
         .timeout_write(TIMEOUT)
-        .user_agent(concat!("pcap_analyzer/", env!("CARGO_PKG_VERSION")))
+        .user_agent(concat!("pcapintel/", env!("CARGO_PKG_VERSION")))
         .build()
 }
 

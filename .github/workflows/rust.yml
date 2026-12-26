@@ -93,8 +93,8 @@ jobs:
         working-directory: .
         run: |
           for format in json csv; do
-            python python/pcap_analyzer.py -d samples --no-lookup -o "python.$format"
-            rust/target/release/pcap_analyzer -d samples --no-lookup -o "rust.$format"
+            python python/pcapintel.py -d samples --no-lookup -o "python.$format"
+            rust/target/release/pcapintel -d samples --no-lookup -o "rust.$format"
           done
 
       - name: Compare the saved results

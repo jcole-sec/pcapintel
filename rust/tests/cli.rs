@@ -8,7 +8,7 @@ use std::process::{Command, Output, Stdio};
 use serde_json::Value;
 
 fn analyzer() -> Command {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_pcap_analyzer"));
+    let mut command = Command::new(env!("CARGO_BIN_EXE_pcapintel"));
     command.env_remove("THREATFOX_API_KEY").env("COLUMNS", "200");
     command
 }
@@ -196,7 +196,7 @@ fn saved_lookups_are_used_without_asking_again() {
 #[test]
 fn shows_its_version_and_help() {
     let (code, shown) = run(&["--version"]);
-    assert_eq!((code, shown.trim()), (0, concat!("pcap_analyzer ", env!("CARGO_PKG_VERSION"))));
+    assert_eq!((code, shown.trim()), (0, concat!("pcapintel ", env!("CARGO_PKG_VERSION"))));
     let (code, shown) = run(&["--help"]);
     assert_eq!(code, 0);
     for option in [
@@ -248,7 +248,7 @@ fn real_capture(capture: &str, packets: &[(&str, usize)], options: &[&str]) -> V
     let directory = tempfile::tempdir().unwrap();
     let output = directory.path().join("out.json");
     let mut process = analyzer()
-        .env("PCAP_ANALYZER_CAPTURE", capture)
+        .env("PCAPINTEL_CAPTURE", capture)
         .args(["-i", "pcaptest1", "--no-lookup", "-o", text(&output)])
         .args(options)
         .stdout(Stdio::piped())
@@ -298,7 +298,7 @@ fn real_capture_from_an_interface() {
     // The filter is checked on the opened interface, and a network of its own starts with this one down
     let lo = |state: &str| assert!(Command::new("ip").args(["link", "set", "lo", state]).status().unwrap().success());
     let built_in = |options: &[&str]| {
-        let output = analyzer().env("PCAP_ANALYZER_CAPTURE", "built-in").args(options).output().unwrap();
+        let output = analyzer().env("PCAPINTEL_CAPTURE", "built-in").args(options).output().unwrap();
         let shown = String::from_utf8_lossy(&output.stdout).into_owned() + &String::from_utf8_lossy(&output.stderr);
         (output.status.code().unwrap(), shown)
     };
@@ -335,7 +335,7 @@ fn real_capture_with_raw_sockets() {
     let directory = tempfile::tempdir().unwrap();
     let output = directory.path().join("out.json");
     let mut process = analyzer()
-        .env("PCAP_ANALYZER_CAPTURE", "built-in")
+        .env("PCAPINTEL_CAPTURE", "built-in")
         .args(["-i", &interface, "--duration", "5", "--no-lookup", "-o", text(&output)])
         .stdout(Stdio::piped())
         .spawn()
@@ -362,7 +362,7 @@ fn real_capture_with_raw_sockets() {
     assert_eq!(result["ports"], serde_json::json!(["9/udp"]));
 
     let options = ["-i", &interface, "--filter", "tcp", "--no-lookup"];
-    let output = analyzer().env("PCAP_ANALYZER_CAPTURE", "built-in").args(options).output().unwrap();
+    let output = analyzer().env("PCAPINTEL_CAPTURE", "built-in").args(options).output().unwrap();
     let shown = String::from_utf8_lossy(&output.stdout).into_owned() + &String::from_utf8_lossy(&output.stderr);
     assert_eq!(output.status.code(), Some(2), "{shown}");
     assert!(shown.contains("filters need Npcap"), "{shown}");

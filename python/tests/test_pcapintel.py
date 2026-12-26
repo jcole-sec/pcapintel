@@ -30,7 +30,7 @@ from scapy.packet import Raw
 from scapy.utils import wrpcap, wrpcapng
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import pcap_analyzer
+import pcapintel
 
 KEY = 'test-key'
 RIPE = {'data': {'records': [
@@ -84,7 +84,7 @@ class FakeSniffer:
 
     def start(self, interface, on_packet, count, capture_filter=None):
         if interface == 'missing0':
-            raise pcap_analyzer.UnknownInterface(interface)
+            raise pcapintel.UnknownInterface(interface)
         self.arguments = (interface, count)
         self.capture_filter = capture_filter
         self.thread = SnifferThread(target=self.run, args=(on_packet,), daemon=True)
@@ -145,13 +145,13 @@ class AnalyzerTest(unittest.TestCase):
         self.active = self.most_active = 0  # lookups running at the same time
         self.counting = threading.Lock()
         self.output = io.StringIO()
-        console = pcap_analyzer.make_console(file=self.output, width=300)
+        console = pcapintel.make_console(file=self.output, width=300)
         environment = {name: value for name, value in os.environ.items() if name != 'THREATFOX_API_KEY'}
-        for patch in (mock.patch.object(pcap_analyzer, 'console', console),
+        for patch in (mock.patch.object(pcapintel, 'console', console),
                       mock.patch.dict(os.environ, environment, clear=True)):
             patch.start()
             self.addCleanup(patch.stop)
-        patch = mock.patch.object(pcap_analyzer, 'pause')  # so retries don't slow the tests down
+        patch = mock.patch.object(pcapintel, 'pause')  # so retries don't slow the tests down
         self.pause = patch.start()
         self.addCleanup(patch.stop)
         patch = mock.patch('requests.request', side_effect=self.answer)
@@ -166,7 +166,7 @@ class AnalyzerTest(unittest.TestCase):
         time.sleep(self.delay)
         with self.counting:
             self.active -= 1
-        result = self.ripe if url == pcap_analyzer.RIPE_URL else self.threatfox
+        result = self.ripe if url == pcapintel.RIPE_URL else self.threatfox
         if isinstance(result, list):    # one answer after the other, then the last one again
             result = result.pop(0) if len(result) > 1 else result[0]
         if isinstance(result, Exception):
@@ -185,7 +185,7 @@ class AnalyzerTest(unittest.TestCase):
     def run_main(self, *args, key=KEY, directory=True):
         if key:
             os.environ['THREATFOX_API_KEY'] = key
-        code = pcap_analyzer.main([*(['-d', self.directory] if directory else []), *args])
+        code = pcapintel.main([*(['-d', self.directory] if directory else []), *args])
         return code, self.output.getvalue()
 
     def row(self, output, ip):
@@ -236,7 +236,7 @@ class AnalyzerTest(unittest.TestCase):
         ips = ['10.0.0.1', '172.16.0.1', '192.168.1.1', '127.0.0.1', '169.254.1.1', '0.0.0.0', '100.64.0.1',
                '224.0.0.251', '239.255.255.250', '255.255.255.255', '203.0.113.9', '9.9.9.9', '100.0.0.1',
                '::1', '::', 'fe80::1', 'fd00::1', 'ff02::fb', '2001:db8::1', '2620:fe::fe', 'not an address']
-        self.assertEqual([ip for ip in ips if pcap_analyzer.public_address(ip)], ['9.9.9.9', '100.0.0.1', '2620:fe::fe'])
+        self.assertEqual([ip for ip in ips if pcapintel.public_address(ip)], ['9.9.9.9', '100.0.0.1', '2620:fe::fe'])
         self.write_pcap('a.pcap', *ips[:-1])
         output = self.run_main()[1]
         self.assertEqual([row[0] for row in self.rows(output)], ['IP', '9.9.9.9', '100.0.0.1', '2620:fe::fe'])
@@ -305,9 +305,9 @@ class AnalyzerTest(unittest.TestCase):
         for start in ('', ' ', '\t', '\r', '\n', '\r\n', '\xa0'):
             for sign in '=+-@\uff1d\uff0b\uff0d\uff20':  # also the full-width forms
                 text = f'{start}{sign}1+1'
-                self.assertEqual(pcap_analyzer.spreadsheet_safe(text), f"'{text}")
+                self.assertEqual(pcapintel.spreadsheet_safe(text), f"'{text}")
         for value in ('GOGL', '8.8.8.0/24', 'A-B=C', '', None, True, 75):
-            self.assertEqual(pcap_analyzer.spreadsheet_safe(value), value)
+            self.assertEqual(pcapintel.spreadsheet_safe(value), value)
 
     def test_export_replaces_old_results(self):
         with open(os.path.join(self.directory, 'out.json'), 'w') as file:
@@ -323,7 +323,7 @@ class AnalyzerTest(unittest.TestCase):
                 self.run_main('-o', name and os.path.join(self.directory, name))
             self.assertEqual(stop.exception.code, 2)
         self.assertEqual(self.request.call_count, 0, 'found before any lookup')
-        with mock.patch.object(pcap_analyzer, 'save_results', side_effect=OSError('disk full')):
+        with mock.patch.object(pcapintel, 'save_results', side_effect=OSError('disk full')):
             code, output = self.run_main('-o', os.path.join(self.directory, 'out.csv'))
         self.assertEqual(code, 1)
         self.assertIn('disk full', output)
@@ -331,7 +331,7 @@ class AnalyzerTest(unittest.TestCase):
     def capture(self, sniffer, *args, interrupt=True):
         """Run a live capture, pressing Ctrl+C once the packets have arrived."""
         sniffer.interrupt = interrupt
-        with mock.patch.object(pcap_analyzer, 'start_sniffer', sniffer.start):
+        with mock.patch.object(pcapintel, 'start_sniffer', sniffer.start):
             return self.run_main('-i', 'eth0', *args, directory=False)
 
     def packets(self, *pairs):
@@ -357,13 +357,13 @@ class AnalyzerTest(unittest.TestCase):
         ip = '2606:4700:4700:1235:5678:9abd:def0:1111'
         pcap = self.write_pcap('a.pcap', ip, '8.8.8.8', more=[
             dns_answer(long_name, ip), dns_answer('second.example', ip), dns_answer('short.example', '8.8.8.8')])
-        rows = [{**row, **dict.fromkeys(pcap_analyzer.LOOKUP_FIELDS, 'GOOGLE CLOUD-EXAMPLE')}
-                for row in pcap_analyzer.read_pcap(pcap).rows()]
+        rows = [{**row, **dict.fromkeys(pcapintel.LOOKUP_FIELDS, 'GOOGLE CLOUD-EXAMPLE')}
+                for row in pcapintel.read_pcap(pcap).rows()]
         shown_columns = []
         for width in (64, 80, 100, 140, 200, 500):
-            with self.subTest(width=width), mock.patch.object(pcap_analyzer, 'console', pcap_analyzer.make_console(file=io.StringIO(), width=width)):
-                pcap_analyzer.console.print(pcap_analyzer.build_table('test', rows))
-                output = pcap_analyzer.console.file.getvalue()
+            with self.subTest(width=width), mock.patch.object(pcapintel, 'console', pcapintel.make_console(file=io.StringIO(), width=width)):
+                pcapintel.console.print(pcapintel.build_table('test', rows))
+                output = pcapintel.console.file.getvalue()
                 self.assertLessEqual(max(len(line) for line in output.splitlines()), width)
                 row = self.row(output, ip)
                 shown = row.pop('Hostname')
@@ -374,10 +374,10 @@ class AnalyzerTest(unittest.TestCase):
                 self.assertEqual(row.pop('IP'), ip)
                 self.assertEqual(row.get('Pkts To', '1'), '1')
                 self.assertNotIn('...', ''.join([*row, *row.values()]))
-                self.assertEqual('also shows' in output, len(row) + 2 < len(pcap_analyzer.COLUMNS))
+                self.assertEqual('also shows' in output, len(row) + 2 < len(pcapintel.COLUMNS))
                 shown_columns.append(len(row) + 2)
         self.assertEqual(shown_columns, sorted(shown_columns), 'a wider terminal shows more')
-        self.assertEqual((shown_columns[0], shown_columns[-1]), (2, len(pcap_analyzer.COLUMNS)))
+        self.assertEqual((shown_columns[0], shown_columns[-1]), (2, len(pcapintel.COLUMNS)))
         saved = {result['ip']: result['hostnames'] for result in self.export('out.json')}
         self.assertEqual(saved[ip], [long_name, 'second.example'], 'saved files keep the whole name')
 
@@ -399,8 +399,8 @@ class AnalyzerTest(unittest.TestCase):
     def hostnames(self, *packets):
         """The host names found in a pcap with these packets, by IP."""
         self.write_pcap('names.pcap', more=packets)
-        traffic = pcap_analyzer.read_pcap(os.path.join(self.directory, 'names.pcap'))
-        self.assertLessEqual(len(traffic.hellos), pcap_analyzer.MAX_HELLOS)
+        traffic = pcapintel.read_pcap(os.path.join(self.directory, 'names.pcap'))
+        self.assertLessEqual(len(traffic.hellos), pcapintel.MAX_HELLOS)
         return {row['ip']: row['hostnames'] for row in traffic.rows()}
 
     def test_shows_the_server_names_of_tls_connections(self):
@@ -457,14 +457,14 @@ class AnalyzerTest(unittest.TestCase):
         self.assertEqual(self.hostnames(unfinished, *new), {'8.8.8.8': ['new.example']})
 
     def test_unfinished_tls_messages_use_little_memory(self):
-        traffic = pcap_analyzer.Traffic()
-        for port in range(1000, 1010 + pcap_analyzer.MAX_HELLOS):
+        traffic = pcapintel.Traffic()
+        for port in range(1000, 1010 + pcapintel.MAX_HELLOS):
             traffic.add(IP(bytes(IP(dst='8.8.8.8') / TCP(sport=port, seq=0) / Raw(b'\x16\x03\x01\x40\x00\x01'))))
             for position in range(7, 30000, 4000):
                 traffic.add(IP(bytes(IP(dst='8.8.8.8') / TCP(sport=port, seq=position) / Raw(b'x' * 4000))))
-        self.assertLessEqual(len(traffic.hellos), pcap_analyzer.MAX_HELLOS)
+        self.assertLessEqual(len(traffic.hellos), pcapintel.MAX_HELLOS)
         for _, pieces, _ in traffic.hellos.values():
-            self.assertLessEqual(sum(map(len, pieces.values())), pcap_analyzer.MAX_HELLO_SIZE)
+            self.assertLessEqual(sum(map(len, pieces.values())), pcapintel.MAX_HELLO_SIZE)
 
     def test_saved_lookups_are_used_in_later_runs(self):
         self.write_pcap('a.pcap', '8.8.8.8', '1.1.1.1')
@@ -486,7 +486,7 @@ class AnalyzerTest(unittest.TestCase):
         self.write_pcap('b.pcap', '9.9.9.9')
         for age, requests_expected in ((2 * 86400, 4 + 3 + 1), (8 * 86400, 8 + 3 + 2)):
             later = time.time() + age
-            with self.subTest(age=age), mock.patch.object(pcap_analyzer.time, 'time', return_value=later):
+            with self.subTest(age=age), mock.patch.object(pcapintel.time, 'time', return_value=later):
                 self.run_main('--cache', cache)
                 self.assertEqual(self.request.call_count, requests_expected)
 
@@ -500,34 +500,34 @@ class AnalyzerTest(unittest.TestCase):
         self.request.reset_mock()
         del os.environ['THREATFOX_API_KEY']
         output = self.run_main('--cache', cache, key=None)[1]
-        self.assertEqual([call.args[1] for call in self.request.call_args_list], [pcap_analyzer.RIPE_URL])
+        self.assertEqual([call.args[1] for call in self.request.call_args_list], [pcapintel.RIPE_URL])
         self.assertEqual(self.row(output, '8.8.8.8'), expected)
-        self.assertEqual(self.row(output, '1.1.1.1')['Mal Score'], pcap_analyzer.NOT_CHECKED)
+        self.assertEqual(self.row(output, '1.1.1.1')['Mal Score'], pcapintel.NOT_CHECKED)
 
     def test_results_of_other_runs_are_kept(self):
         cache = os.path.join(self.directory, 'lookups.json')
-        first, second = pcap_analyzer.SavedLookups(cache), pcap_analyzer.SavedLookups(cache)
+        first, second = pcapintel.SavedLookups(cache), pcapintel.SavedLookups(cache)
         first.add('ripe', '8.8.8.8', ('a', 'b', 'c'))
         second.add('ripe', '1.1.1.1', ('d', 'e', 'f'))
         first.save()
         second.save()
-        saved = pcap_analyzer.SavedLookups(cache)
+        saved = pcapintel.SavedLookups(cache)
         self.assertEqual(saved.get('ripe', '8.8.8.8'), ('a', 'b', 'c'))
         self.assertEqual(saved.get('ripe', '1.1.1.1'), ('d', 'e', 'f'))
 
         # The newer result about an IP wins
-        with mock.patch.object(pcap_analyzer.time, 'time', return_value=time.time() + 60):
+        with mock.patch.object(pcapintel.time, 'time', return_value=time.time() + 60):
             first.add('ripe', '1.1.1.1', ('g', 'h', 'i'))
             first.save()
             second.add('ripe', '9.9.9.9', ('j', 'k', 'l'))
             second.save()
-            self.assertEqual(pcap_analyzer.SavedLookups(cache).get('ripe', '1.1.1.1'), ('g', 'h', 'i'))
+            self.assertEqual(pcapintel.SavedLookups(cache).get('ripe', '1.1.1.1'), ('g', 'h', 'i'))
 
         # A file that was replaced by another one meanwhile is not touched
         with open(cache, 'w', encoding='utf-8') as file:
             file.write('text')
         second.add('ripe', '9.9.9.9', ('j', 'k', 'l'))
-        with self.assertRaises(pcap_analyzer.NotACache):
+        with self.assertRaises(pcapintel.NotACache):
             second.save()
         with open(cache, encoding='utf-8') as file:
             self.assertEqual(file.read(), 'text')
@@ -594,7 +594,7 @@ class AnalyzerTest(unittest.TestCase):
         self.ripe = working
         self.request.reset_mock()
         output = self.run_main('--cache', cache)[1]
-        self.assertEqual([call.args[1] for call in self.request.call_args_list], [pcap_analyzer.RIPE_URL])
+        self.assertEqual([call.args[1] for call in self.request.call_args_list], [pcapintel.RIPE_URL])
         self.assertEqual(self.rows(output)[-1][0], '8.8.8.8')
 
     def test_other_files_are_not_replaced_by_the_cache(self):
@@ -620,7 +620,7 @@ class AnalyzerTest(unittest.TestCase):
             with self.subTest(entry=entry):
                 self.request.reset_mock()
                 with open(cache, 'w', encoding='utf-8') as file:
-                    json.dump({'format': pcap_analyzer.SavedLookups.FORMAT,
+                    json.dump({'format': pcapintel.SavedLookups.FORMAT,
                                'ripe': {'8.8.8.8': good}, 'threatfox': {'8.8.8.8': entry}}, file)
                 self.assertEqual(self.run_main('--cache', cache)[0], 0)
                 self.assertEqual(self.request.call_count, 1)
@@ -663,7 +663,7 @@ class AnalyzerTest(unittest.TestCase):
         start = time.monotonic()
         for request in (b'GET /' + b' HTTP/1.1' * 7000, b'GET / HTTP/1.1\r\n' + b'Host:\r\n' * 8000,
                         b'GET / HTTP/1.1\r\nHost: ' + b'a' * 60000, b'GET / HTTP/1.1\r\n' + b'a\r\n' * 20000, b'A' * 60000):
-            self.assertIsNone(pcap_analyzer.HTTP_REQUEST.match(request))
+            self.assertIsNone(pcapintel.HTTP_REQUEST.match(request))
         self.assertLess(time.monotonic() - start, 1)
 
     def test_new_connections_with_the_same_ports_start_again(self):
@@ -691,7 +691,7 @@ class AnalyzerTest(unittest.TestCase):
 
     def test_tls_messages_in_too_many_packets_are_given_up(self):
         hello = client_hello('www.example.com')
-        most = pcap_analyzer.MAX_HELLO_PACKETS
+        most = pcapintel.MAX_HELLO_PACKETS
         self.assertEqual(self.hostnames(*tls_packets(hello, sizes=[1] * most)), {'8.8.8.8': ['www.example.com']})
         self.assertEqual(self.hostnames(*tls_packets(hello, sizes=[1] * (most + 1))), {'8.8.8.8': []})
 
@@ -705,7 +705,7 @@ class AnalyzerTest(unittest.TestCase):
                 damaged[position] = generator.randrange(256)
             packets += tls_packets(bytes(damaged), port=10000 + number)
         names = self.hostnames(*packets)['8.8.8.8']
-        self.assertLessEqual(len(names), pcap_analyzer.MAX_HOSTNAMES)
+        self.assertLessEqual(len(names), pcapintel.MAX_HOSTNAMES)
         self.assertTrue(all(name.isascii() and name.isprintable() for name in names), names)
 
     def test_tls_to_a_private_server_is_not_collected(self):
@@ -766,7 +766,7 @@ class AnalyzerTest(unittest.TestCase):
         self.assertEqual(self.counts(self.output.getvalue(), '8.8.8.8'), ['2', '1'])
         for size, text in ((0, '0 B'), (999, '999 B'), (1000, '1.0 kB'), (1500, '1.5 kB'), (148000, '148 kB'),
                            (3796299, '3.8 MB'), (2.5e9, '2.5 GB'), (3e12, '3.0 TB'), (5e15, '5000 TB')):
-            self.assertEqual(pcap_analyzer.readable_size(size), text)
+            self.assertEqual(pcapintel.readable_size(size), text)
 
     def test_narrow_terminals_get_fewer_columns(self):
         self.write_pcap('a.pcap', '8.8.8.8', more=[dns_answer('a-long-host-name.example', '8.8.8.8')])
@@ -783,7 +783,7 @@ class AnalyzerTest(unittest.TestCase):
             with self.subTest(width=width):
                 self.output.seek(0)
                 self.output.truncate()
-                with mock.patch.object(pcap_analyzer, 'console', pcap_analyzer.make_console(file=self.output, width=width)):
+                with mock.patch.object(pcapintel, 'console', pcapintel.make_console(file=self.output, width=width)):
                     output = self.run_main()[1]
                 self.assertEqual(list(self.row(output, '8.8.8.8')), columns)
                 self.assertEqual(self.row(output, '8.8.8.8').get('Hostname', 'a-long-host-name.')[:17], 'a-long-host-name.')
@@ -860,7 +860,7 @@ class AnalyzerTest(unittest.TestCase):
         self.assertEqual(self.counts(output, '8.8.8.8'), ['0', '1'])
 
     def test_live_capture_options(self):
-        with mock.patch.object(pcap_analyzer, 'start_sniffer', FakeSniffer().start):
+        with mock.patch.object(pcapintel, 'start_sniffer', FakeSniffer().start):
             code, output = self.run_main('-i', 'missing0', directory=False)
         self.assertEqual(code, 2)
         self.assertIn('Unknown network interface: missing0', output)
@@ -868,7 +868,7 @@ class AnalyzerTest(unittest.TestCase):
                      ['-i', 'eth0', '--duration', '-1'], ['-i', 'eth0', '-d', self.directory]):
             with self.subTest(args=args), self.assertRaises(SystemExit) as stop, \
                     mock.patch('sys.stderr', io.StringIO()):
-                pcap_analyzer.main(args)
+                pcapintel.main(args)
             self.assertEqual(stop.exception.code, 2)
 
     def test_live_capture_with_a_filter(self):
@@ -885,8 +885,8 @@ class AnalyzerTest(unittest.TestCase):
 
     def test_bad_filter_is_reported_before_capturing(self):
         def start(*args):
-            raise pcap_analyzer.BadFilter('syntax error\x1b[2J')
-        with mock.patch.object(pcap_analyzer, 'start_sniffer', start):
+            raise pcapintel.BadFilter('syntax error\x1b[2J')
+        with mock.patch.object(pcapintel, 'start_sniffer', start):
             code, output = self.run_main('-i', 'eth0', '--filter', 'tcp prt 443', directory=False)
         self.assertEqual(code, 2)
         self.assertIn('The capture filter cannot be used: syntax error', output)
@@ -901,29 +901,29 @@ class AnalyzerTest(unittest.TestCase):
         except ImportError:
             self.skipTest('libpcap is not installed')
         interface = conf.iface.name
-        pcap_analyzer.check_filter('tcp port 443 or (udp and not port 53)', interface)
+        pcapintel.check_filter('tcp port 443 or (udp and not port 53)', interface)
         for expression, reason in (('tcp prt 443', 'syntax error'), ('port 99999', '99999'), ('(tcp', 'syntax error')):
-            with self.subTest(expression=expression), self.assertRaises(pcap_analyzer.BadFilter) as failure:
-                pcap_analyzer.check_filter(expression, interface)
+            with self.subTest(expression=expression), self.assertRaises(pcapintel.BadFilter) as failure:
+                pcapintel.check_filter(expression, interface)
             self.assertIn(reason, str(failure.exception))
             self.assertNotIn('Failed to compile', str(failure.exception))
         with mock.patch('scapy.arch.common.compile_filter', side_effect=ImportError('libpcap is not available')), \
-                self.assertRaisesRegex(pcap_analyzer.BadFilter, 'need libpcap'):
-            pcap_analyzer.check_filter('tcp', interface)
+                self.assertRaisesRegex(pcapintel.BadFilter, 'need libpcap'):
+            pcapintel.check_filter('tcp', interface)
         with mock.patch('scapy.arch.common.compile_filter', side_effect=OSError('no rights')):
-            pcap_analyzer.check_filter('tcp', interface)
+            pcapintel.check_filter('tcp', interface)
 
     def test_shows_its_version(self):
         # The release workflow relies on this form of the version and of the line that sets it
-        self.assertRegex(pcap_analyzer.__version__, r'^[0-9]+\.[0-9]+\.[0-9]+$')
-        with open(pcap_analyzer.__file__, encoding='utf-8') as file:
+        self.assertRegex(pcapintel.__version__, r'^[0-9]+\.[0-9]+\.[0-9]+$')
+        with open(pcapintel.__file__, encoding='utf-8') as file:
             self.assertEqual(len(re.findall(r"(?m)^__version__ = '[0-9.]+'", file.read())), 1)
         with mock.patch('sys.stdout', io.StringIO()) as shown, self.assertRaises(SystemExit) as stop:
-            pcap_analyzer.main(['--version'])
-        self.assertEqual((stop.exception.code, shown.getvalue()), (0, f'pcap_analyzer.py {pcap_analyzer.__version__}\n'))
+            pcapintel.main(['--version'])
+        self.assertEqual((stop.exception.code, shown.getvalue()), (0, f'pcapintel.py {pcapintel.__version__}\n'))
 
     def test_lists_interfaces(self):
-        with mock.patch.object(pcap_analyzer, 'get_interfaces', return_value=[('eth0', 'eth0'), ('Wi-Fi', 'Intel [AX]')]):
+        with mock.patch.object(pcapintel, 'get_interfaces', return_value=[('eth0', 'eth0'), ('Wi-Fi', 'Intel [AX]')]):
             code, output = self.run_main('--list-interfaces', directory=False)
         self.assertEqual((code, output), (0, 'eth0\nWi-Fi  (Intel [AX])\n'))
 
@@ -934,7 +934,7 @@ class AnalyzerTest(unittest.TestCase):
             self.write_pcap(name, '8.8.8.8', '2620:fe::fe')
         for name in ('notes.txt', 'recap', 'a.pcap.md'):
             open(os.path.join(self.directory, name), 'w').close()
-        self.assertEqual(pcap_analyzer.get_pcaps(self.directory),
+        self.assertEqual(pcapintel.get_pcaps(self.directory),
                          [os.path.join(self.directory, name) for name in names])
         code, output = self.run_main()
         self.assertEqual(code, 0)
@@ -951,11 +951,11 @@ class AnalyzerTest(unittest.TestCase):
         self.ripe = response({'data': {
             'records': [[{'key': 'No match found for + ! 2620', 'value': 'fe::fe.'}]],
             'irr_records': [[{'key': 'route6', 'value': '2620:fe::/48'}, {'key': 'descr', 'value': 'Quad9'}]]}})
-        self.assertEqual(pcap_analyzer.ripe_lookup('2620:fe::fe'), ('2620:fe::/48', 'Quad9', '-'))
+        self.assertEqual(pcapintel.ripe_lookup('2620:fe::fe'), ('2620:fe::/48', 'Quad9', '-'))
         self.ripe = response({'data': {'records': [[
             {'key': 'inet6num', 'value': '2a00:1450::/37'}, {'key': 'netname', 'value': 'GOOGLE'},
             {'key': 'country', 'value': 'ie'}]]}})
-        self.assertEqual(pcap_analyzer.ripe_lookup('2a00:1450::e'), ('2a00:1450::/37', 'GOOGLE', 'IE'))
+        self.assertEqual(pcapintel.ripe_lookup('2a00:1450::e'), ('2a00:1450::/37', 'GOOGLE', 'IE'))
 
     def test_missing_key_is_explained_and_not_reported_as_clean(self):
         self.write_pcap('a.pcap', '8.8.8.8')
@@ -1051,7 +1051,7 @@ class AnalyzerTest(unittest.TestCase):
         started = time.monotonic()
         code, output = self.run_main()
         self.assertEqual(code, 0, output)
-        self.assertEqual(self.most_active, pcap_analyzer.LOOKUPS_AT_ONCE)
+        self.assertEqual(self.most_active, pcapintel.LOOKUPS_AT_ONCE)
         self.assertLess(time.monotonic() - started, 21 * 2 * 0.1, 'no faster than one lookup at a time')
         self.assertEqual(self.request.call_count, 21 * 2, 'each IP is asked about once, by each service')
         asked = [call.kwargs['params']['resource'] for call in self.request.call_args_list if 'params' in call.kwargs]
@@ -1066,9 +1066,9 @@ class AnalyzerTest(unittest.TestCase):
             with self.subTest(width=width):
                 self.output.seek(0)
                 self.output.truncate()
-                console = pcap_analyzer.make_console(file=self.output, width=width, force_terminal=True,
+                console = pcapintel.make_console(file=self.output, width=width, force_terminal=True,
                                                      color_system='standard', legacy_windows=False)
-                with mock.patch.object(pcap_analyzer, 'console', console):
+                with mock.patch.object(pcapintel, 'console', console):
                     code, output = self.run_main()
                 self.assertEqual(code, 0)
                 self.assertRegex(output, r'Working\.\.\..*---.*100%')
@@ -1076,7 +1076,7 @@ class AnalyzerTest(unittest.TestCase):
 
     def test_unexpected_lookup_error_does_not_stop_the_run(self):
         self.write_pcap('a.pcap', '8.8.8.8', '9.9.9.9', '1.1.1.1')
-        with mock.patch.object(pcap_analyzer, 'ripe_lookup', side_effect=KeyError('data')):
+        with mock.patch.object(pcapintel, 'ripe_lookup', side_effect=KeyError('data')):
             code, output = self.run_main('-o', os.path.join(self.directory, 'out.json'))
         self.assertEqual(code, 0, output)
         self.assertEqual(output.count('A lookup failed unexpectedly (KeyError)'), 1)
@@ -1089,7 +1089,7 @@ class AnalyzerTest(unittest.TestCase):
         ips = ['8.8.8.8', '8.8.4.4', '1.1.1.1', '9.9.9.9']
         self.write_pcap('a.pcap', *ips)
         busy = response(b'', 503)
-        patch = mock.patch.object(pcap_analyzer, 'LOOKUPS_AT_ONCE', 1)  # one after the other, so the order is known
+        patch = mock.patch.object(pcapintel, 'LOOKUPS_AT_ONCE', 1)  # one after the other, so the order is known
         patch.start()
         self.addCleanup(patch.stop)
         # First IP: three tries. Second: one. Third: one, with an answer. Fourth: retries are back.
@@ -1131,16 +1131,16 @@ class AnalyzerTest(unittest.TestCase):
     def test_threatfox_ignores_longer_addresses(self):
         self.threatfox = response({'query_status': 'ok', 'data': [
             ioc('8.8.8.80:443', 100), ioc('18.8.8.8:443', 100), ioc('8.8.8.8.9', 100)]})
-        self.assertEqual(pcap_analyzer.threatfox_lookup('8.8.8.8', KEY), ('-', '-', '-'))
+        self.assertEqual(pcapintel.threatfox_lookup('8.8.8.8', KEY), ('-', '-', '-'))
         self.threatfox = response({'query_status': 'ok', 'data': [
             ioc('[2620:fe::fe1]:443', 100), ioc('[1:2620:fe::fe]:443', 100), ioc('[2620:FE::FE]:443', 25)]})
-        self.assertEqual(pcap_analyzer.threatfox_lookup('2620:fe::fe', KEY)[0], '25')
+        self.assertEqual(pcapintel.threatfox_lookup('2620:fe::fe', KEY)[0], '25')
 
     def test_threatfox_shows_the_most_certain_match(self):
         self.threatfox = response({'query_status': 'ok', 'data': [
             ioc('8.8.8.8:443', 50), ioc('http://8.8.8.8/x', 100, malware_alias=None, malware_printable='Cobalt Strike'),
             ioc('8.8.8.8:80', None)]})
-        self.assertEqual(pcap_analyzer.threatfox_lookup('8.8.8.8', KEY), ('100', 'botnet_cc', 'Cobalt Strike'))
+        self.assertEqual(pcapintel.threatfox_lookup('8.8.8.8', KEY), ('100', 'botnet_cc', 'Cobalt Strike'))
 
     def test_each_ip_is_looked_up_once(self):
         self.write_pcap('a.pcap', '8.8.8.8', '8.8.8.8')
@@ -1178,7 +1178,7 @@ class AnalyzerTest(unittest.TestCase):
     def test_empty_and_missing_directories(self):
         self.assertIn('No PCAPs found', self.run_main()[1])
         with self.assertRaises(SystemExit) as stop, mock.patch('sys.stderr', io.StringIO()):
-            pcap_analyzer.main(['-d', os.path.join(self.directory, 'missing')])
+            pcapintel.main(['-d', os.path.join(self.directory, 'missing')])
         self.assertEqual(stop.exception.code, 2)
 
 
@@ -1199,7 +1199,7 @@ class RealCaptureTest(unittest.TestCase):
             subprocess.run(['ip', 'link', 'set', name, 'up'], check=True)
         conf.ifaces.reload()    # Scapy remembers the interfaces, and these are new
         output = os.path.join(directory.name, 'out.json')
-        script = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'pcap_analyzer.py')
+        script = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'pcapintel.py')
         environment = {name: value for name, value in os.environ.items() if name != 'THREATFOX_API_KEY'}
         process = subprocess.Popen(
             [sys.executable, script, '-i', 'pcaptest1', *options, '-o', output],
@@ -1254,7 +1254,7 @@ class RepositoryTest(unittest.TestCase):
                              if not line.isascii()]
                     self.assertEqual(found, [], os.path.relpath(path, root))
                     checked.append(name)
-        self.assertIn('pcap_analyzer.py', checked)
+        self.assertIn('pcapintel.py', checked)
         self.assertIn('main.rs', checked)
         self.assertIn('readme.md', [name.lower() for name in checked])
 
@@ -1263,9 +1263,9 @@ class RepositoryTest(unittest.TestCase):
         """A release holds both builds, and the workflow sets the version in these three files."""
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
         for name, pattern in (('Cargo.toml', r'(?m)^\[package\]\n(?:(?!\[).*\n)*?version = "([0-9.]+)"'),
-                              ('Cargo.lock', r'(?m)^name = "pcap_analyzer"\nversion = "([0-9.]+)"')):
+                              ('Cargo.lock', r'(?m)^name = "pcapintel"\nversion = "([0-9.]+)"')):
             with open(os.path.join(root, 'rust', name), encoding='utf-8') as file:
-                self.assertEqual(re.findall(pattern, file.read()), [pcap_analyzer.__version__], name)
+                self.assertEqual(re.findall(pattern, file.read()), [pcapintel.__version__], name)
 
 
 if __name__ == '__main__':

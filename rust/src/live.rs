@@ -113,7 +113,7 @@ fn load_library() -> Option<Library> {
 }
 
 /// The name of a setting that makes the capture use what the system has built in, also where libpcap is installed
-pub const CAPTURE_SETTING: &str = "PCAP_ANALYZER_CAPTURE";
+pub const CAPTURE_SETTING: &str = "PCAPINTEL_CAPTURE";
 
 /// Whether captures use what the system has built in: libpcap is not there, or the setting asks for it
 pub fn built_in() -> bool {
