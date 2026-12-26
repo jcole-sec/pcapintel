@@ -76,7 +76,7 @@ The public IPs found are sent to RIPE and, if a key is set, to ThreatFox. Nothin
 
 ## Install
 
-Download the file for your system from the [latest release](https://github.com/jcole-sec/pcap_traffic_analyzer/releases/latest) and unpack it. It holds the program and this readme. Up to version 1.4.0 the program was named `pcap_analyzer`, its script `pcap_analyzer.py` and its setting `PCAP_ANALYZER_CAPTURE`.
+Download the file for your system from the [latest release](https://github.com/jcole-sec/pcapintel/releases/latest) and unpack it. It holds the program and this readme. Up to version 1.4.0 the program was named `pcap_analyzer`, its script `pcap_analyzer.py` and its setting `PCAP_ANALYZER_CAPTURE`.
 
 | System | File |
 |---|---|

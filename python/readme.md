@@ -11,7 +11,7 @@ cd python
 pip3 install -r requirements.txt
 ```
 
-Requires Python 3.10 or later. `pcapintel.py` and `requirements.txt` are also part of each [release](https://github.com/jcole-sec/pcap_traffic_analyzer/releases/latest), with a `SHA256SUMS` file to check them with.
+Requires Python 3.10 or later. `pcapintel.py` and `requirements.txt` are also part of each [release](https://github.com/jcole-sec/pcapintel/releases/latest), with a `SHA256SUMS` file to check them with.
 
 Live capture needs libpcap, which Linux and macOS usually have, or [Npcap](https://npcap.com/) on Windows.
 
